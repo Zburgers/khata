@@ -10,6 +10,8 @@ docker compose up --build
 
 The API listens at `http://127.0.0.1:3000`. Compose stores the database in the `wallet-data` volume. Set `KHATA_PORT` to use a different host port.
 
+Open `http://127.0.0.1:3000/` for the demo. Select **Start demo**, send the prefilled ₹125, and use **Replay request** to see the original receipt returned without a second debit. **Try overdraft** fills in an amount the sender cannot cover. Expand **API history** to inspect the wallet calls made in this tab. The demo and API run in the same process and container.
+
 For native execution, install Rust 1.98 and a C toolchain, then run `cargo run --locked --release`. Set `WALLET_ADDR` or `WALLET_DB` to override the default address and database path, `127.0.0.1:3000` and `data/wallet.sqlite3`.
 
 ## API
