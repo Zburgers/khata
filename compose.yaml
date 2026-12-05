@@ -1,0 +1,10 @@
+services:
+  wallet:
+    build: .
+    ports:
+      - "127.0.0.1:${KHATA_PORT:-3000}:3000"
+    volumes:
+      - wallet-data:/var/lib/khata
+
+volumes:
+  wallet-data:
