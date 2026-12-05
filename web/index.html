@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Khata | Wallet demo</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/demo.css">
+  <script src="/demo.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="/">khata<span>.</span></a>
+      <a class="source" href="https://github.com/Zburgers/khata">Source code <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="intro">
+      <h1>A wallet in motion.</h1>
+      <p>Move demo rupees between two wallets and inspect the API response.</p>
+    </div>
+
+    <div class="workbench">
+      <section class="ledger" aria-labelledby="wallet-title">
+        <div class="section-head">
+          <h2 id="wallet-title">Wallets</h2>
+          <button id="reset" class="text-button" type="button" hidden>New demo</button>
+        </div>
+        <dl class="accounts">
+          <div class="account">
+            <dt><span class="monogram" aria-hidden="true">M</span> Meera</dt>
+            <dd id="balance-meera">···</dd>
+          </div>
+          <div class="account">
+            <dt><span class="monogram secondary" aria-hidden="true">A</span> Arjun</dt>
+            <dd id="balance-arjun">···</dd>
+          </div>
+        </dl>
+        <div class="balance-total">
+          <div><span>Combined balance</span> <strong id="balance-total">···</strong></div>
+          <progress id="balance-share" value="0" max="100" aria-label="Meera's share of the combined balance" hidden></progress>
+        </div>
+      </section>
+
+      <section class="transfer" aria-labelledby="transfer-title">
+        <h2 id="transfer-title">Transfer</h2>
+        <div class="route">
+          <div><span>From</span><strong id="sender">Meera</strong></div>
+          <span class="direction" aria-hidden="true">→</span>
+          <div><span>To</span><strong id="recipient">Arjun</strong></div>
+          <button id="swap" class="text-button" type="button" aria-label="Swap sender and recipient" hidden>Swap</button>
+        </div>
+        <div id="start-panel">
+          <p>Start with ₹1,000 in demo funds.</p>
+          <button id="start" class="primary" type="button">Start demo <span aria-hidden="true">↗</span></button>
+        </div>
+        <form id="transfer-form" hidden>
+          <div class="amount-label">
+            <label for="amount">Amount</label>
+            <button id="overdraft" class="text-button" type="button">Try overdraft</button>
+          </div>
+          <div class="amount-field">
+            <span aria-hidden="true">₹</span>
+            <input id="amount" name="amount" inputmode="decimal" autocomplete="off" required aria-describedby="feedback" value="125">
+          </div>
+          <button id="send" class="primary" type="submit">Send money <span aria-hidden="true">↗</span></button>
+        </form>
+        <p id="feedback" class="feedback" role="status"></p>
+      </section>
+    </div>
+
+    <section id="receipt" class="receipt" aria-labelledby="receipt-title" hidden>
+      <div class="receipt-head">
+        <div>
+          <h2 id="receipt-title">Last request</h2>
+          <p id="receipt-summary"></p>
+        </div>
+        <button id="replay" class="outline" type="button" hidden>Replay request</button>
+      </div>
+      <details id="api-details">
+        <summary>Request and response</summary>
+        <div class="payloads">
+          <pre id="request-payload" aria-label="Request"></pre>
+          <pre id="response-payload" aria-label="Response"></pre>
+        </div>
+      </details>
+    </section>
+    <noscript><p>Enable JavaScript to run the wallet demo.</p></noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,45 @@
+:root {
+  color-scheme: light dark;
+  --font-display: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --color-paper: oklch(97.4% .009 155);
+  --color-panel: oklch(99.4% .005 155);
+  --color-ink: oklch(24% .029 159);
+  --color-muted: oklch(46% .03 158);
+  --color-rule: oklch(87% .024 157);
+  --color-field-rule: oklch(60% .041 158);
+  --color-accent: oklch(40% .099 155);
+  --color-accent-hover: oklch(34% .086 155);
+  --color-on-accent: oklch(98% .012 155);
+  --color-accent-wash: oklch(92% .047 153);
+  --color-secondary-wash: oklch(94% .012 154);
+  --color-error: oklch(43% .151 24);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --radius: 8px;
+  --ease-out: cubic-bezier(.2, .75, .25, 1);
+  --dur-press: 140ms;
+  --dur-update: 350ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: oklch(19% .016 158);
+    --color-panel: oklch(23% .019 158);
+    --color-ink: oklch(95% .017 151);
+    --color-muted: oklch(76% .028 155);
+    --color-rule: oklch(35% .029 157);
+    --color-field-rule: oklch(61% .051 158);
+    --color-accent: oklch(82% .123 151);
+    --color-accent-hover: oklch(88% .102 151);
+    --color-on-accent: oklch(22% .038 155);
+    --color-accent-wash: oklch(32% .068 157);
+    --color-secondary-wash: oklch(29% .023 154);
+    --color-error: oklch(80% .102 24);
+  }
+}
