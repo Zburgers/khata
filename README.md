@@ -1,0 +1,2 @@
+# khata
+Safe AI - Wallet 
