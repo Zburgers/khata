@@ -31,7 +31,7 @@ button:disabled { cursor: wait; opacity: .68; }
   letter-spacing: -.085em;
   text-decoration: none;
 }
-.brand span { color: var(--color-accent); }
+.accent-dot { color: var(--color-accent); }
 .source { color: var(--color-muted); font-size: .875rem; white-space: nowrap; }
 .source:hover { color: var(--color-accent); }
 
@@ -171,9 +171,20 @@ progress::-moz-progress-bar { background: var(--color-accent); }
 .receipt { margin-top: var(--space-xl); border-top: 1px solid var(--color-rule); padding-top: var(--space-lg); }
 .receipt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
 .receipt-head p { margin-top: var(--space-xs); color: var(--color-muted); font-size: .875rem; }
-details { margin-top: var(--space-sm); }
-summary { cursor: pointer; color: var(--color-accent); padding-block: var(--space-sm); min-height: 44px; font-size: .875rem; }
+.api-history { margin-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
+summary { cursor: pointer; padding-block: var(--space-sm); min-height: 44px; font-size: .875rem; }
+.api-history > summary { color: var(--color-accent); font-weight: 650; }
+.call-count { margin-left: var(--space-xs); color: var(--color-muted); font-weight: 400; }
+.api-call { border-top: 1px solid var(--color-rule); }
+.api-call > summary { display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); list-style: none; }
+.api-call > summary::-webkit-details-marker { display: none; }
+.api-call > summary::before { content: "+"; color: var(--color-accent); }
+.api-call[open] > summary::before { content: "−"; }
+.call-route { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.call-status { color: var(--color-muted); white-space: nowrap; }
+.call-status[data-error="true"] { color: var(--color-error); }
 .payloads { display: grid; gap: var(--space-sm); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.api-call .payloads { margin-bottom: var(--space-md); }
 pre {
   background: var(--color-panel);
   border: 1px solid var(--color-rule);

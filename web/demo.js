@@ -7,6 +7,9 @@ const startingBalances = [85_000, 15_000];
 const maxPaise = 10_000_000;
 const number = new Intl.NumberFormat("en-IN");
 const storageKey = "khata-demo-wallets";
+const historyKey = "khata-demo-api-history";
+const savedHistory = readSession(historyKey);
+const calls = Array.isArray(savedHistory) ? savedHistory : [];
 
 let walletIds = [];
 let balances = null;
@@ -27,17 +30,73 @@ function parseAmount(value) {
 }
 
 async function request(path, { payload, key, method = "POST" } = {}) {
+  const call = { method, path, payload, key, response: null };
+  calls.push(call);
+  const showResponse = addCall(call, true);
+  writeSession(historyKey, calls);
+
   const headers = {};
   if (payload) headers["Content-Type"] = "application/json";
   if (key) headers["Idempotency-Key"] = key;
-  const response = await fetch(path, {
-    method,
-    headers,
-    body: payload ? JSON.stringify(payload) : undefined,
-    cache: "no-store",
-    signal: AbortSignal.timeout(8_000),
-  });
-  return { status: response.status, body: await response.json() };
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      body: payload ? JSON.stringify(payload) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
+    });
+    call.response = { status: response.status, body: await response.json() };
+    return call.response;
+  } catch (error) {
+    call.response = {
+      status: response?.status,
+      message: response ? "Response was not JSON." : "No response received.",
+    };
+    throw error;
+  } finally {
+    showResponse();
+    writeSession(historyKey, calls);
+  }
+}
+
+function addCall(call, pending = false) {
+  const row = document.createElement("details");
+  row.className = "api-call";
+  const summary = document.createElement("summary");
+  const route = document.createElement("span");
+  route.className = "call-route";
+  route.textContent = `${call.method} ${call.path}`;
+  const status = document.createElement("span");
+  status.className = "call-status";
+  summary.append(route, status);
+
+  const payloads = document.createElement("div");
+  payloads.className = "payloads";
+  const requestBody = document.createElement("pre");
+  requestBody.setAttribute("aria-label", "Request");
+  requestBody.textContent = [
+    route.textContent,
+    call.key && `Idempotency-Key: ${call.key}`,
+    call.payload ? JSON.stringify(call.payload, null, 2) : "No request body",
+  ].filter(Boolean).join("\n\n");
+  const responseBody = document.createElement("pre");
+  responseBody.setAttribute("aria-label", "Response");
+  payloads.append(requestBody, responseBody);
+  row.append(summary, payloads);
+  byId("api-calls").prepend(row);
+  byId("api-history").hidden = false;
+  byId("call-count").textContent = `(${calls.length})`;
+
+  const showResponse = () => {
+    const response = call.response;
+    status.textContent = response?.status ? `HTTP ${response.status}` : pending && !response ? "Pending" : "No response";
+    status.dataset.error = String(Boolean(response?.message || response?.status >= 400));
+    responseBody.textContent = response?.message ?? (response ? JSON.stringify(response.body, null, 2) : status.textContent);
+  };
+  showResponse();
+  return showResponse;
 }
 
 function report(message, error = false) {
@@ -62,24 +121,20 @@ async function run(label, operation, failure = "Couldn’t reach the wallet. Try
   }
 }
 
-function remember(ids) {
+function writeSession(key, value) {
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(ids));
+    sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
     // This tab can still use the demo with browser storage disabled.
   }
 }
 
-function restore() {
+function readSession(key) {
   try {
-    const ids = JSON.parse(sessionStorage.getItem(storageKey));
-    if (ids?.length === 2 && ids.every((id) => typeof id === "string" && /^[a-f0-9-]{36}$/.test(id))) {
-      return ids;
-    }
+    return JSON.parse(sessionStorage.getItem(key));
   } catch {
-    // A stale or unavailable session can be replaced by starting a demo.
+    return null;
   }
-  return [];
 }
 
 function renderRoute() {
@@ -113,7 +168,7 @@ async function readBalances(ids, animate = false) {
 
 function showWallet(ids) {
   walletIds = ids;
-  remember(ids);
+  writeSession(storageKey, ids);
   byId("start-panel").hidden = true;
   form.hidden = false;
   byId("swap").hidden = false;
@@ -140,7 +195,6 @@ async function startDemo() {
     amount.value = "125";
     amount.removeAttribute("aria-invalid");
     byId("receipt").hidden = true;
-    byId("api-details").open = false;
     renderRoute();
     showWallet(ids);
     report("");
@@ -148,10 +202,8 @@ async function startDemo() {
   if (started) amount.focus();
 }
 
-function showReceipt(transfer, response, message) {
+function showReceipt(response, message) {
   byId("receipt-summary").textContent = message;
-  byId("request-payload").textContent = `POST /transfers\nIdempotency-Key: ${transfer.key}\n\n${JSON.stringify(transfer.payload, null, 2)}`;
-  byId("response-payload").textContent = `HTTP ${response.status}\n\n${JSON.stringify(response.body, null, 2)}`;
   byId("receipt").hidden = false;
   byId("replay").hidden = response.status !== 201;
 }
@@ -170,7 +222,7 @@ async function sendTransfer(transfer, replay = false) {
         ? `${names[transfer.sender]} doesn’t have enough funds.`
         : "The wallet refused this transfer.";
       amount.setAttribute("aria-invalid", "true");
-      showReceipt(transfer, response, "Transfer refused");
+      showReceipt(response, "Transfer refused");
       report(message, true);
       return;
     }
@@ -179,7 +231,7 @@ async function sendTransfer(transfer, replay = false) {
     const sent = `${formatPaise(transfer.payload.amount)} from ${names[transfer.sender]} to ${names[1 - transfer.sender]}`;
     const isReplay = replay && response.body.transaction_id === transfer.id;
     const summary = isReplay ? "Same receipt. No second transfer." : sent;
-    showReceipt(transfer, response, summary);
+    showReceipt(response, summary);
     let refreshed = false;
     try {
       refreshed = await readBalances(walletIds, !replay);
@@ -234,13 +286,14 @@ form.addEventListener("submit", (event) => {
 });
 byId("replay").addEventListener("click", () => sendTransfer(last, true));
 
-const savedIds = restore();
-if (savedIds.length) {
+calls.forEach((call) => addCall(call));
+const savedIds = readSession(storageKey);
+if (Array.isArray(savedIds) && savedIds.length === 2 && savedIds.every((id) => typeof id === "string" && /^[a-f0-9-]{36}$/.test(id))) {
   run("Checking balances…", async () => {
     if (await readBalances(savedIds)) {
       showWallet(savedIds);
     } else {
-      remember([]);
+      writeSession(storageKey, []);
     }
     report("");
   });

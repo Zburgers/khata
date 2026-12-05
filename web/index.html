@@ -13,14 +13,14 @@
 <body>
   <header class="masthead">
     <div class="frame masthead-inner">
-      <a class="brand" href="/">khata<span>.</span></a>
+      <a class="brand" href="/">khata<span class="accent-dot">.</span></a>
       <a class="source" href="https://github.com/Zburgers/khata">Source code <span aria-hidden="true">↗</span></a>
     </div>
   </header>
 
   <main class="frame">
     <div class="intro">
-      <h1>A wallet in motion.</h1>
+      <h1>A wallet in motion<span class="accent-dot">.</span></h1>
       <p>Move demo rupees between two wallets and inspect the API response.</p>
     </div>
 
@@ -81,14 +81,11 @@
         </div>
         <button id="replay" class="outline" type="button" hidden>Replay request</button>
       </div>
-      <details id="api-details">
-        <summary>Request and response</summary>
-        <div class="payloads">
-          <pre id="request-payload" aria-label="Request"></pre>
-          <pre id="response-payload" aria-label="Response"></pre>
-        </div>
-      </details>
     </section>
+    <details id="api-history" class="api-history" hidden>
+      <summary>API history <span id="call-count" class="call-count"></span></summary>
+      <div id="api-calls"></div>
+    </details>
     <noscript><p>Enable JavaScript to run the wallet demo.</p></noscript>
   </main>
 </body>
