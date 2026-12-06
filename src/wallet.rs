@@ -10,7 +10,8 @@ use uuid::Uuid;
 
 const DB_CONCURRENCY: usize = 8;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(2);
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
+const API_REQUEST_HISTORY_LIMIT: i64 = 10_000;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Amount(i64);
@@ -42,6 +43,14 @@ pub(crate) struct Account {
 pub(crate) struct Receipt {
     pub(crate) status: u16,
     pub(crate) body: String,
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct ApiRequest {
+    pub(crate) timestamp: String,
+    pub(crate) method: String,
+    pub(crate) path: String,
+    pub(crate) status_code: u16,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -98,10 +107,15 @@ impl Wallet {
         match version {
             0 => {
                 transaction.execute_batch(include_str!("../migrations/001_wallet.sql"))?;
-                transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+                transaction.pragma_update(None, "user_version", 1)?;
             }
+            1 => {}
             SCHEMA_VERSION => {}
             _ => return Err(WalletError::SchemaVersion(version)),
+        }
+        if version < SCHEMA_VERSION {
+            transaction.execute_batch(include_str!("../migrations/002_api_requests.sql"))?;
+            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
         transaction.commit()?;
 
@@ -133,6 +147,50 @@ impl Wallet {
                 account_id,
                 balance,
             })
+        })
+        .await
+    }
+
+    pub(crate) async fn record_request(
+        &self,
+        timestamp_ms: i64,
+        method: String,
+        path: String,
+        status_code: u16,
+    ) -> Result<(), WalletError> {
+        self.run(move |connection| {
+            connection.execute(
+                "INSERT INTO api_requests (timestamp_ms, method, path, status_code)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![timestamp_ms, method, path, status_code],
+            )?;
+            connection.execute(
+                "DELETE FROM api_requests
+                 WHERE id NOT IN (SELECT id FROM api_requests ORDER BY id DESC LIMIT ?1)",
+                [API_REQUEST_HISTORY_LIMIT],
+            )?;
+            Ok(())
+        })
+        .await
+    }
+
+    pub(crate) async fn request_history(&self, limit: i64) -> Result<Vec<ApiRequest>, WalletError> {
+        self.run(move |connection| {
+            let mut statement = connection.prepare(
+                "SELECT strftime('%Y-%m-%dT%H:%M:%S', timestamp_ms / 1000, 'unixepoch')
+                            || printf('.%03dZ', timestamp_ms % 1000),
+                        method, path, status_code
+                 FROM api_requests ORDER BY id DESC LIMIT ?1",
+            )?;
+            let rows = statement.query_map([limit], |row| {
+                Ok(ApiRequest {
+                    timestamp: row.get(0)?,
+                    method: row.get(1)?,
+                    path: row.get(2)?,
+                    status_code: row.get(3)?,
+                })
+            })?;
+            rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
         })
         .await
     }

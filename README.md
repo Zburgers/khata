@@ -19,6 +19,7 @@ Send JSON bodies with `Content-Type: application/json`. Deposit and transfer amo
 | Method and path | Request body | Success |
 | --- | --- | --- |
 | `GET /health` | None | `200` · `{"status":"ok"}` |
+| `GET /history?limit=50` | None | `200` · recent API requests with UTC timestamps |
 | `POST /accounts` | None | `201` · `{"account_id":"...","balance":0}` |
 | `GET /accounts/{id}/balance` | None | `200` · `{"account_id":"...","balance":500}` |
 | `POST /accounts/{id}/deposit` | `{"amount":500}` | `201` · `{"transaction_id":"..."}` |
@@ -29,6 +30,14 @@ Create an account with `curl -fsS -X POST http://127.0.0.1:3000/accounts`.
 Deposits and transfers accept one optional `Idempotency-Key` header of 1 to 128 visible ASCII characters. Retrying the same request with the same key replays the original status and body. Keys are shared across both endpoints. A failed request leaves its key available for retry.
 
 Wallet errors return JSON such as `{"error":"insufficient_funds"}`.
+
+Every response includes `X-Request-Timestamp-Ms`, the request start time in Unix
+milliseconds. `GET /history` returns up to 100 most recent requests (50 by
+default), with an ISO 8601 UTC timestamp, method, path, and response status. The
+database retains the latest 10,000 requests.
+`/health` probes are omitted from history so Docker's automatic checks do not
+fill the list. The `/history` request itself appears on the next history read.
+Request bodies, headers, and client addresses are not stored.
 
 | Status | Reason |
 | --- | --- |
