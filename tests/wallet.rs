@@ -423,7 +423,7 @@ async fn database_contention_returns_service_unavailable() {
 }
 
 #[tokio::test]
-async fn request_history_exposes_request_start_timestamp_and_response_status() {
+async fn wallet_response_includes_request_start_timestamp_without_a_history_route() {
     let wallet = Wallet::new();
     let create = wallet
         .app
@@ -442,34 +442,16 @@ async fn request_history_exposes_request_start_timestamp_and_response_status() {
         .parse()
         .unwrap();
     assert!(timestamp_ms > 0);
-    let expected_timestamp: String = Connection::open(&wallet.path)
-        .unwrap()
-        .query_row(
-            "SELECT strftime('%Y-%m-%dT%H:%M:%S', ?1 / 1000, 'unixepoch')
-                    || printf('.%03dZ', ?1 % 1000)",
-            [timestamp_ms],
-            |row| row.get(0),
-        )
-        .unwrap();
-
     let history = wallet
         .app
-        .clone()
         .oneshot(Request::get("/history").body(Body::empty()).unwrap())
         .await
         .unwrap();
-    assert_eq!(history.status(), StatusCode::OK);
-    let body = to_bytes(history.into_body(), 16_384).await.unwrap();
-    let history: Value = serde_json::from_slice(&body).unwrap();
-    let entry = &history["requests"][0];
-    assert_eq!(entry["timestamp"], expected_timestamp);
-    assert_eq!(entry["method"], "POST");
-    assert_eq!(entry["path"], "/accounts");
-    assert_eq!(entry["status_code"], 201);
+    assert_eq!(history.status(), StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
-async fn upgrading_existing_wallet_database_preserves_account_data() {
+async fn reopens_preview_database_with_legacy_history_schema() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("wallet.sqlite3");
     let connection = Connection::open(&path).unwrap();
@@ -477,30 +459,18 @@ async fn upgrading_existing_wallet_database_preserves_account_data() {
         .execute_batch(include_str!("../migrations/001_wallet.sql"))
         .unwrap();
     connection
+        .execute_batch(include_str!("../migrations/002_api_requests.sql"))
+        .unwrap();
+    let id = Uuid::new_v4();
+    connection
         .execute(
-            "INSERT INTO accounts (id, balance) VALUES ('existing-account', 750)",
-            [],
+            "INSERT INTO accounts (id, balance) VALUES (?1, 750)",
+            [id.to_string()],
         )
         .unwrap();
-    connection.pragma_update(None, "user_version", 1).unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
     drop(connection);
 
     let app = khata::app(&path).unwrap();
-    let history = app
-        .oneshot(Request::get("/history").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-
-    assert_eq!(history.status(), StatusCode::OK);
-    let connection = Connection::open(&path).unwrap();
-    let version: i64 = connection
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .unwrap();
-    let account: (i64, i64) = connection
-        .query_row("SELECT COUNT(*), SUM(balance) FROM accounts", [], |row| {
-            Ok((row.get(0)?, row.get(1)?))
-        })
-        .unwrap();
-    assert_eq!(version, 2);
-    assert_eq!(account, (1, 750));
+    assert_eq!(balance(&app, id).await, 750);
 }

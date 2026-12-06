@@ -1,7 +1,7 @@
 use axum::{
     Json, Router,
     extract::{
-        DefaultBodyLimit, Path, Query, Request, State,
+        DefaultBodyLimit, Path, Request, State,
         rejection::{JsonRejection, PathRejection},
     },
     http::{HeaderMap, HeaderValue, StatusCode, header},
@@ -22,16 +22,12 @@ const IDEMPOTENCY_KEY: &str = "idempotency-key";
 pub(crate) fn router(wallet: Wallet) -> Router {
     Router::new()
         .route("/health", get(health))
-        .route("/history", get(history))
         .route("/accounts", post(create_account))
         .route("/accounts/{id}/balance", get(balance))
         .route("/accounts/{id}/deposit", post(deposit))
         .route("/transfers", post(transfer))
         .layer(DefaultBodyLimit::max(4_096))
-        .layer(middleware::from_fn_with_state(
-            wallet.clone(),
-            record_request,
-        ))
+        .layer(middleware::from_fn(timestamp_response))
         .with_state(wallet)
 }
 
@@ -39,40 +35,13 @@ async fn health() -> Json<serde_json::Value> {
     Json(json!({ "status": "ok" }))
 }
 
-#[derive(Deserialize)]
-struct HistoryQuery {
-    limit: Option<i64>,
-}
-
-async fn history(
-    State(wallet): State<Wallet>,
-    Query(query): Query<HistoryQuery>,
-) -> Result<Json<serde_json::Value>, ApiError> {
-    let requests = wallet
-        .request_history(query.limit.unwrap_or(100).clamp(1, 100))
-        .await?;
-    Ok(Json(json!({ "requests": requests })))
-}
-
-async fn record_request(State(wallet): State<Wallet>, request: Request, next: Next) -> Response {
+async fn timestamp_response(request: Request, next: Next) -> Response {
     let timestamp_ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
-        .as_millis() as i64;
-    let method = request.method().to_string();
-    let path = request.uri().path().to_string();
+        .as_millis();
     let mut response = next.run(request).await;
-
-    if path != "/health"
-        && let Err(error) = wallet
-            .record_request(timestamp_ms, method, path, response.status().as_u16())
-            .await
-    {
-        tracing::error!(?error, "API request history write failed");
-    }
-
-    let timestamp = timestamp_ms.to_string();
-    if let Ok(value) = timestamp.parse::<HeaderValue>() {
+    if let Ok(value) = timestamp_ms.to_string().parse::<HeaderValue>() {
         response
             .headers_mut()
             .insert("X-Request-Timestamp-Ms", value);
